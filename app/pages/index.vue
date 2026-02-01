@@ -1,3 +1,80 @@
+<script setup lang="ts">
+import { ref, computed, onMounted } from "vue";
+import { useTodoStore } from "~/stores/todoStore";
+import { useProductsStore } from "~/stores/productsStore";
+import { storeToRefs } from "pinia";
+import { useHead } from "nuxt/app";
+
+const todoStore = useTodoStore();
+const productsStore = useProductsStore();
+const { todoList } = storeToRefs(todoStore);
+const undoneItem = computed(() => todoList.value.filter((item) => !item.done));
+const action = ref(null);
+const input = ref("");
+const editItem = ref(null);
+
+const dialog = ref({ open: false });
+const openDialog = (move, item = null) => {
+  dialog.value.open = true;
+  action.value = move;
+  if (move === "編輯" && item) {
+    input.value = item.text;
+    editItem.value = item;
+  } else {
+    editItem.value = null;
+    input.value = "";
+  }
+};
+
+const closeDialog = () => {
+  dialog.value.open = false;
+  action.value = null;
+  editItem.value = null;
+  input.value = "";
+};
+
+const addItem = () => {
+  if (action.value === "編輯") {
+    const editData = { id: editItem.value?.id, text: input.value };
+    todoStore.saveEdit(editData);
+  } else if (action.value === "新增") {
+    todoStore.addItem(input.value);
+  }
+  closeDialog();
+};
+
+onMounted(() => {
+  if (productsStore.chosenBook) {
+    todoStore.addItem(productsStore.chosenBook);
+    productsStore.chosenBook = null;
+  }
+});
+
+const onDelete = (targetId: string) => {
+  const targetIndex = todoList.value.findIndex((item) => item.id === targetId);
+  if (targetIndex >= 0) {
+    todoList.value.splice(targetIndex, 1);
+  }
+};
+
+useHead({
+  title: "待讀",
+});
+</script>
+
+<style>
+.mask {
+  position: absolute;
+  background-color: darkgray;
+  opacity: 0.9;
+  height: 100%;
+  width: 100%;
+  top: 0;
+  left: 0;
+  z-index: 1;
+}
+</style>
+
 <template>
   <div class="min-h-screen flex items-center justify-center bg-gray-200">
     <div>
@@ -19,49 +96,11 @@
         </p>
         <div class="bg-white pt-1 px-3 h-125 rounded-xl">
           <ul>
-            <li
+            <TodoItem
               v-for="item in todoList"
-              :key="item.id"
-              class="flex justify-between mt-5 items-center"
-            >
-              <div class="flex items-center justify-center ml-2">
-                <input
-                  :id="'check' + item.id"
-                  v-model="item.done"
-                  type="checkbox"
-                  class="size-5 cursor-pointer"
-                  @click="todoStore.doneItem(item.id)"
-                />
-                <label :for="'check' + item.id" class="cursor-pointer">
-                  <del v-if="item.done" class="text-xl ml-3 text-gray-300"
-                    >《{{ item.text }}》</del
-                  >
-                  <span v-else class="text-xl ml-3 text-black"
-                    >《{{ item.text }}》</span
-                  >
-                </label>
-              </div>
-              <div>
-                <button
-                  class="hover:bg-gray-200 hover:text-white cursor-pointer rounded-full p-2 px-3"
-                >
-                  <Icon
-                    name="tabler:pencil"
-                    class="size-6 mt-1"
-                    @click="openDialog('編輯', item)"
-                  />
-                </button>
-                <button
-                  class="hover:bg-red-200 hover:text-white cursor-pointer rounded-full p-2 px-3 m-auto"
-                >
-                  <Icon
-                    name="tabler:trash"
-                    class="size-6 mt-1"
-                    @click="todoStore.deleteItem(item.id)"
-                  />
-                </button>
-              </div>
-            </li>
+              @delete="onDelete(item.id)"
+              :item="item"
+            />
           </ul>
         </div>
         <div
@@ -102,73 +141,3 @@
     </div>
   </div>
 </template>
-
-<script setup>
-import { ref, computed, onMounted } from "vue";
-import { useTodoStore } from "~/stores/todoStore";
-import { useProductsStore } from "~/stores/productsStore";
-import { storeToRefs } from "pinia";
-import { useHead } from "nuxt/app";
-
-const todoStore = useTodoStore();
-const productsStore = useProductsStore();
-const { todoList } = storeToRefs(todoStore);
-const undoneItem = computed(() => todoList.value.filter((item) => !item.done));
-const action = ref(null);
-const input = ref("");
-const editItem = ref(null);
-
-const dialog = ref({ open: false });
-const openDialog = (move, item = null) => {
-  dialog.value.open = true;
-  action.value = move;
-  if (move === "編輯" && item) {
-    input.value = item.text;
-    editItem.value = item;
-  } else {
-    editItem.value = null;
-    input.value = "";
-  }
-};
-
-const closeDialog = () => {
-  dialog.value.open = false;
-  action.value = null;
-  editItem.value = null;
-  input.value = "";
-};
-
-const addItem = () => {
-  if (action.value === "編輯") {
-    const editData = { id: editItem.value.id, text: input.value };
-    todoStore.saveEdit(editData);
-  } else if (action.value === "新增") {
-    todoStore.addItem(input.value);
-  }
-  closeDialog();
-};
-
-onMounted(() => {
-  if (productsStore.chosenBook) {
-    todoStore.addItem(productsStore.chosenBook);
-    productsStore.chosenBook = null;
-  }
-});
-
-useHead({
-  title: "待讀",
-});
-</script>
-
-<style>
-.mask {
-  position: absolute;
-  background-color: darkgray;
-  opacity: 0.9;
-  height: 100%;
-  width: 100%;
-  top: 0;
-  left: 0;
-  z-index: 1;
-}
-</style>
